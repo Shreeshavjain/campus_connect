@@ -11,6 +11,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { connectDB } from "@/lib/db";
+import { syncStudentAcademicProfile } from "@/lib/students/academic-profile";
 import User from "@/models/User";
 import { signToken, AUTH_COOKIE_NAME, authCookieOptions } from "@/lib/auth";
 import type { ApiResponse, SafeUser } from "@/types";
@@ -81,6 +82,8 @@ export async function POST(request: Request) {
         { status: 401 }
       );
     }
+
+    await syncStudentAcademicProfile(user);
 
     // 5. Sign JWT with minimal payload
     const token = await signToken({

@@ -3,6 +3,8 @@
  * Only safe, non-sensitive fields are defined here.
  */
 
+import type { StudentBranch } from "@/lib/students/branches";
+
 /** Standard JSON response envelope returned by all API routes. */
 export interface ApiResponse<T = null> {
   success: boolean;
@@ -57,6 +59,15 @@ export interface StudentProfile {
   campus: string;
   branch: string;
   year: number | null;
+  usn: string;
+  collegeIdentifier: string;
+  admissionYear: number | null;
+  branchCode: string;
+  studentNumber: string;
+  academicYearStartMonth: number;
+  branchSelectionRequired?: boolean;
+  branchOptions?: StudentBranch[];
+  profileImageUrl: string;
   bio: string;
   skills: string[];
   interests: string[];
@@ -68,7 +79,16 @@ export interface StudentProfile {
 
 export type PublicStudentProfile = Omit<StudentProfile, "email">;
 
-export type ProfileUpdate = Omit<StudentProfile, "id" | "email" | "createdAt">;
+export interface ProfileUpdate {
+  bio: string;
+  profileImageUrl: string;
+  skills: string[];
+  interests: string[];
+  socialLinks: ProfileSocialLinks;
+  projects: ProfileProject[];
+  achievements: ProfileAchievement[];
+  branchSelectionCode?: string;
+}
 
 export type RequestStatus = "pending" | "accepted" | "rejected" | "cancelled" | "completed";
 export type RequestType = "FREE" | "SKILL_SWAP";

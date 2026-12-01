@@ -12,6 +12,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { formatStudyYear } from "@/lib/students/academic-display";
+import { STUDENT_BRANCHES } from "@/lib/students/branches";
 import type {
   ProfileAchievement,
   ProfileProject,
@@ -44,11 +46,9 @@ export default function ProfileEditModal({
   onClose,
   onSave,
 }: ProfileEditModalProps) {
-  const [name, setName] = useState(profile.name);
   const [bio, setBio] = useState(profile.bio);
-  const [campus, setCampus] = useState(profile.campus);
-  const [branch, setBranch] = useState(profile.branch);
-  const [year, setYear] = useState(profile.year?.toString() ?? "");
+  const [profileImageUrl, setProfileImageUrl] = useState(profile.profileImageUrl);
+  const [branchSelectionCode, setBranchSelectionCode] = useState("");
   const [skills, setSkills] = useState(profile.skills.join(", "));
   const [interests, setInterests] = useState(profile.interests.join(", "));
   const [socialLinks, setSocialLinks] = useState(profile.socialLinks);
@@ -100,11 +100,8 @@ export default function ProfileEditModal({
 
     try {
       await onSave({
-        name: name.trim(),
         bio: bio.trim(),
-        campus: campus.trim(),
-        branch: branch.trim(),
-        year: year ? Number(year) : null,
+        profileImageUrl: profileImageUrl.trim(),
         skills: splitList(skills),
         interests: splitList(interests),
         socialLinks,
@@ -115,6 +112,9 @@ export default function ProfileEditModal({
           ),
         })),
         achievements,
+        ...(profile.branchSelectionRequired
+          ? { branchSelectionCode }
+          : {}),
       });
     } catch (saveError) {
       setError(
@@ -168,53 +168,111 @@ export default function ProfileEditModal({
 
         <form className="flex max-h-[calc(94vh-88px)] flex-col" onSubmit={handleSubmit}>
           <div className="space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
-            <section className="grid gap-4 sm:grid-cols-2">
+            <section className="grid gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 sm:grid-cols-2">
               <label className="text-sm font-medium text-slate-700">
                 Full name
                 <input
-                  autoComplete="name"
                   className={inputClassName}
-                  maxLength={100}
-                  minLength={2}
-                  onChange={(event) => setName(event.target.value)}
-                  required
-                  value={name}
+                  readOnly
+                  value={profile.name}
                 />
               </label>
               <label className="text-sm font-medium text-slate-700">
-                College / campus
+                USN
                 <input
                   className={inputClassName}
-                  maxLength={120}
-                  onChange={(event) => setCampus(event.target.value)}
-                  placeholder="Your campus"
-                  value={campus}
+                  readOnly
+                  value={profile.usn || "Not available from this email"}
                 />
               </label>
               <label className="text-sm font-medium text-slate-700">
-                Branch / department
+                College identifier
                 <input
                   className={inputClassName}
-                  maxLength={120}
-                  onChange={(event) => setBranch(event.target.value)}
-                  placeholder="e.g. Computer Science"
-                  value={branch}
+                  readOnly
+                  value={profile.collegeIdentifier || "Not available"}
                 />
               </label>
               <label className="text-sm font-medium text-slate-700">
-                Year of study
-                <select
+                College email
+                <input
                   className={inputClassName}
-                  onChange={(event) => setYear(event.target.value)}
-                  value={year}
-                >
-                  <option value="">Not specified</option>
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((studyYear) => (
-                    <option key={studyYear} value={studyYear}>
-                      Year {studyYear}
-                    </option>
-                  ))}
-                </select>
+                  readOnly
+                  value={profile.email ?? ""}
+                />
+              </label>
+              <label className="text-sm font-medium text-slate-700">
+                College
+                <input
+                  className={inputClassName}
+                  readOnly
+                  value={profile.campus}
+                />
+              </label>
+              <label className="text-sm font-medium text-slate-700">
+                Branch
+                {profile.branchSelectionRequired ? (
+                  <select
+                    className={inputClassName}
+                    onChange={(event) =>
+                      setBranchSelectionCode(event.target.value)
+                    }
+                    required
+                    value={branchSelectionCode}
+                  >
+                    <option value="">Select your verified branch</option>
+                    {(profile.branchOptions ?? STUDENT_BRANCHES).map(
+                      (studentBranch) => (
+                        <option
+                          key={studentBranch.code}
+                          value={studentBranch.code}
+                        >
+                          {studentBranch.name} ({studentBranch.code})
+                        </option>
+                      )
+                    )}
+                  </select>
+                ) : (
+                  <input
+                    className={inputClassName}
+                    readOnly
+                    value={profile.branch || "Not available"}
+                  />
+                )}
+              </label>
+              <label className="text-sm font-medium text-slate-700">
+                Admission year
+                <input
+                  className={inputClassName}
+                  readOnly
+                  value={profile.admissionYear ?? "Not available"}
+                />
+              </label>
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                Current year of study
+                <input
+                  className={inputClassName}
+                  readOnly
+                  value={formatStudyYear(profile.year)}
+                />
+              </label>
+              <p className="text-xs leading-5 text-slate-500 sm:col-span-2">
+                Academic details are derived from your official college email.
+                If its branch code is ambiguous, verify your branch once here.
+              </p>
+            </section>
+
+            <section className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                Profile picture URL
+                <input
+                  className={inputClassName}
+                  maxLength={2048}
+                  onChange={(event) => setProfileImageUrl(event.target.value)}
+                  placeholder="https://example.com/your-photo.jpg"
+                  type="url"
+                  value={profileImageUrl}
+                />
               </label>
               <label className="text-sm font-medium text-slate-700 sm:col-span-2">
                 Short bio
