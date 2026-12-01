@@ -19,6 +19,7 @@ import {
   Sparkles,
   UsersRound,
 } from "lucide-react";
+import { formatStudyYear } from "@/lib/students/academic-display";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import ProfileEditModal from "@/components/profile/ProfileEditModal";
 import type {
@@ -40,13 +41,19 @@ function getInitials(name: string): string {
 function getCompletion(profile: StudentProfile): number {
   const checks = [
     Boolean(profile.name.trim()),
+    Boolean(
+      profile.usn &&
+        profile.collegeIdentifier &&
+        profile.admissionYear &&
+        profile.campus.trim() &&
+        profile.branch.trim()
+    ),
+    Boolean(profile.profileImageUrl.trim()),
     Boolean(profile.bio.trim()),
-    Boolean(profile.campus.trim()),
-    Boolean(profile.branch.trim()),
-    profile.year !== null,
     profile.skills.length > 0,
     profile.interests.length > 0,
     profile.projects.length > 0,
+    profile.achievements.length > 0,
     Object.values(profile.socialLinks).some(Boolean),
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
@@ -289,8 +296,21 @@ export default function ProfilePage({ profileId }: { profileId?: string }) {
               <div className="relative flex flex-col gap-6 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
                 <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center">
                   <div className="relative mx-auto shrink-0 sm:mx-0">
-                    <div className="flex h-24 w-24 items-center justify-center rounded-[28px] bg-gradient-to-br from-indigo-600 via-indigo-500 to-blue-500 text-3xl font-bold text-white shadow-lg shadow-indigo-200/80 ring-4 ring-white sm:h-28 sm:w-28 sm:text-4xl">
-                      {getInitials(profile.name)}
+                    <div
+                      aria-label={`${profile.name}'s profile picture`}
+                      className="flex h-24 w-24 items-center justify-center rounded-[28px] bg-gradient-to-br from-indigo-600 via-indigo-500 to-blue-500 text-3xl font-bold text-white shadow-lg shadow-indigo-200/80 ring-4 ring-white sm:h-28 sm:w-28 sm:text-4xl"
+                      role="img"
+                      style={
+                        profile.profileImageUrl
+                          ? {
+                              backgroundImage: `url("${profile.profileImageUrl}")`,
+                              backgroundPosition: "center",
+                              backgroundSize: "cover",
+                            }
+                          : undefined
+                      }
+                    >
+                      {!profile.profileImageUrl && getInitials(profile.name)}
                     </div>
                     <span className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-xl border-2 border-white bg-emerald-500 text-white shadow-sm">
                       <Check className="h-4 w-4" />
@@ -315,10 +335,15 @@ export default function ProfilePage({ profileId }: { profileId?: string }) {
                           {(profile.branch || profile.campus) && (
                             <span className="px-1.5 text-slate-300">·</span>
                           )}
-                          Year {profile.year}
+                          {formatStudyYear(profile.year)}
                         </span>
                       )}
                     </p>
+                    {profile.usn && (
+                      <p className="mt-2 inline-flex rounded-full border border-indigo-100 bg-white/80 px-2.5 py-1 text-xs font-semibold tracking-wide text-indigo-700">
+                        {profile.usn}
+                      </p>
+                    )}
                     {!isPublicProfile && profile.email && (
                       <p className="mt-1.5 truncate text-xs text-slate-500">
                         {profile.email}
@@ -379,6 +404,27 @@ export default function ProfilePage({ profileId }: { profileId?: string }) {
               </div>
             </section>
 
+            {!isPublicProfile && profile.branchSelectionRequired && (
+              <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">
+                    Verify your branch
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-amber-800">
+                    Your email contains a branch code that can map to multiple
+                    departments. Select yours once to complete your academic profile.
+                  </p>
+                </div>
+                <button
+                  className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                  onClick={() => setEditOpen(true)}
+                  type="button"
+                >
+                  Verify branch
+                </button>
+              </section>
+            )}
+
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.8fr)]">
               <div className="space-y-6">
                 <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)] sm:p-6">
@@ -393,6 +439,19 @@ export default function ProfilePage({ profileId }: { profileId?: string }) {
                     </EmptyState>
                   )}
                   <div className="mt-5 grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
+                    <div className="flex items-start gap-3 rounded-xl bg-slate-50/80 p-3.5">
+                      <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white text-indigo-500 shadow-sm">
+                        <CircleUserRound className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          USN
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-700">
+                          {profile.usn || "Not available"}
+                        </p>
+                      </div>
+                    </div>
                     <div className="flex items-start gap-3 rounded-xl bg-slate-50/80 p-3.5">
                       <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white text-indigo-500 shadow-sm">
                         <BookOpen className="h-4 w-4" />
@@ -428,7 +487,20 @@ export default function ProfilePage({ profileId }: { profileId?: string }) {
                           Academic year
                         </p>
                         <p className="mt-1 text-sm font-semibold text-slate-700">
-                          {profile.year ? `Year ${profile.year}` : "Not specified"}
+                          {formatStudyYear(profile.year)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3 rounded-xl bg-slate-50/80 p-3.5">
+                      <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white text-violet-500 shadow-sm">
+                        <BookOpen className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Admission year
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-700">
+                          {profile.admissionYear ?? "Not specified"}
                         </p>
                       </div>
                     </div>

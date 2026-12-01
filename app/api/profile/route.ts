@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getAcademicYearStartMonth } from "@/lib/students/academic";
+import {
+  getStudentAcademicProfile,
+  NMAMIT_COLLEGE_NAME,
+  parseStudentEmail,
+  syncStudentAcademicProfile,
+} from "@/lib/students/academic-profile";
+import { getStudentBranch } from "@/lib/students/branches";
 import { connectDB } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import User, { type IUser } from "@/models/User";
@@ -11,16 +19,13 @@ import type {
 
 const webUrlSchema = z.union([
   z.literal(""),
-  z.url({ protocol: /^https?$/ }),
+  z.url({ protocol: /^https?$/ }).max(2048),
 ]);
 
 const ProfileUpdateSchema = z
   .object({
-    name: z.string().trim().min(2).max(100),
     bio: z.string().trim().max(500),
-    campus: z.string().trim().max(120),
-    branch: z.string().trim().max(120),
-    year: z.number().int().min(1).max(8).nullable(),
+    profileImageUrl: webUrlSchema,
     skills: z.array(z.string().trim().min(1).max(40)).max(30),
     interests: z.array(z.string().trim().min(1).max(40)).max(30),
     socialLinks: z
@@ -60,17 +65,38 @@ const ProfileUpdateSchema = z
           .strict()
       )
       .max(30),
+    branchSelectionCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{2,4}$/)
+      .optional(),
   })
   .strict();
 
-function toStudentProfile(user: IUser): StudentProfile {
+function toStudentProfile(
+  user: IUser,
+  academic = getStudentAcademicProfile(
+    user.email,
+    user.verifiedBranchCode,
+    getAcademicYearStartMonth()
+  )
+): StudentProfile {
   return {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
-    campus: user.campus ?? "",
-    branch: user.branch ?? "",
-    year: user.year ?? null,
+    campus: academic.college || NMAMIT_COLLEGE_NAME,
+    branch: academic.branch,
+    year: academic.year,
+    usn: academic.usn,
+    collegeIdentifier: academic.collegeIdentifier,
+    admissionYear: academic.admissionYear,
+    branchCode: academic.branchCode,
+    studentNumber: academic.studentNumber,
+    academicYearStartMonth: academic.academicYearStartMonth,
+    branchSelectionRequired: academic.branchSelectionRequired,
+    branchOptions: academic.branchOptions,
+    profileImageUrl: user.profileImageUrl ?? "",
     bio: user.bio ?? "",
     skills: user.skills ?? [],
     interests: user.interests ?? [],
@@ -107,11 +133,13 @@ export async function GET() {
       );
     }
 
+    const academic = await syncStudentAcademicProfile(user);
+
     return NextResponse.json<ApiResponse<StudentProfile>>(
       {
         success: true,
         message: "Profile fetched successfully.",
-        data: toStudentProfile(user),
+        data: toStudentProfile(user, academic),
       },
       { status: 200 }
     );
@@ -167,11 +195,48 @@ export async function PUT(request: Request) {
       );
     }
 
-    user.name = profile.name;
+    await syncStudentAcademicProfile(user);
+
+    if (profile.branchSelectionCode) {
+      const emailParse = parseStudentEmail(user.email);
+      const branch = getStudentBranch(profile.branchSelectionCode);
+
+      if (emailParse.status === "resolved") {
+        return NextResponse.json<ApiResponse>(
+          {
+            success: false,
+            message: "Your branch is already determined by your college email.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!branch) {
+        return NextResponse.json<ApiResponse>(
+          { success: false, message: "Select a valid branch." },
+          { status: 400 }
+        );
+      }
+
+      if (
+        user.verifiedBranchCode &&
+        user.verifiedBranchCode !== branch.code
+      ) {
+        return NextResponse.json<ApiResponse>(
+          {
+            success: false,
+            message: "Your branch has already been verified.",
+          },
+          { status: 409 }
+        );
+      }
+
+      user.verifiedBranchCode = branch.code;
+      user.branch = branch.name;
+    }
+
     user.bio = profile.bio;
-    user.campus = profile.campus;
-    user.branch = profile.branch;
-    user.year = profile.year ?? undefined;
+    user.profileImageUrl = profile.profileImageUrl;
     user.skills = profile.skills;
     user.interests = profile.interests;
     user.socialLinks = profile.socialLinks;
@@ -179,11 +244,17 @@ export async function PUT(request: Request) {
     user.achievements = profile.achievements;
     await user.save();
 
+    const academic = getStudentAcademicProfile(
+      user.email,
+      user.verifiedBranchCode,
+      getAcademicYearStartMonth()
+    );
+
     return NextResponse.json<ApiResponse<StudentProfile>>(
       {
         success: true,
         message: "Profile updated successfully.",
-        data: toStudentProfile(user),
+        data: toStudentProfile(user, academic),
       },
       { status: 200 }
     );

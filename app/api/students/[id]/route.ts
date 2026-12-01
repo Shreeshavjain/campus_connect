@@ -1,16 +1,33 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
+import { getAcademicYearStartMonth } from "@/lib/students/academic";
+import { getStudentAcademicProfile } from "@/lib/students/academic-profile";
 import { connectDB } from "@/lib/db";
 import User, { type IUser } from "@/models/User";
 import type { ApiResponse, PublicStudentProfile } from "@/types";
 
 function toPublicStudentProfile(user: IUser): PublicStudentProfile {
+  const academic = getStudentAcademicProfile(
+    user.email,
+    user.verifiedBranchCode,
+    getAcademicYearStartMonth()
+  );
+
   return {
     id: user._id.toString(),
     name: user.name,
-    campus: user.campus ?? "",
-    branch: user.branch ?? "",
-    year: user.year ?? null,
+    campus: academic.college,
+    branch: academic.branch,
+    year: academic.year,
+    usn: academic.usn,
+    collegeIdentifier: academic.collegeIdentifier,
+    admissionYear: academic.admissionYear,
+    branchCode: academic.branchCode,
+    studentNumber: academic.studentNumber,
+    academicYearStartMonth: academic.academicYearStartMonth,
+    branchSelectionRequired: academic.branchSelectionRequired,
+    branchOptions: academic.branchOptions,
+    profileImageUrl: user.profileImageUrl ?? "",
     bio: user.bio ?? "",
     skills: user.skills ?? [],
     interests: user.interests ?? [],

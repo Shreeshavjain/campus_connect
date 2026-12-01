@@ -18,9 +18,16 @@ export interface IUser extends Document {
   name: string;
   email: string;
   passwordHash: string;
-  campus?: string;
-  branch?: string;
-  year?: number;
+  campus?: string | null;
+  branch?: string | null;
+  year?: number | null;
+  usn?: string | null;
+  collegeIdentifier?: string | null;
+  admissionYear?: number | null;
+  branchCode?: string | null;
+  studentNumber?: string | null;
+  verifiedBranchCode?: string | null;
+  profileImageUrl?: string;
   skills?: string[];
   interests?: string[];
   bio?: string;
@@ -104,8 +111,56 @@ const UserSchema = new Schema<IUser>(
     year: {
       type: Number,
       min: 1,
-      max: 8,
+      max: 4,
       default: null,
+    },
+
+    usn: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+
+    collegeIdentifier: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+
+    admissionYear: {
+      type: Number,
+      min: 2000,
+      max: 2099,
+      default: null,
+    },
+
+    branchCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+
+    studentNumber: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    verifiedBranchCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+
+    profileImageUrl: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+      default: "",
     },
 
     skills: {
